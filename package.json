@@ -1,0 +1,29 @@
+{
+  "name": "qa-smoke-tests",
+  "version": "1.0.0",
+  "description": "Smoke test automation using Playwright",
+  "scripts": {
+    "test": "playwright test",
+    "smoke": "playwright test --grep @smoke",
+    "headed": "playwright test --headed",
+    "debug": "playwright test --debug",
+    "report": "playwright show-report",
+    "lint": "eslint tests/**/*.js",
+    "appLoad": "playwright test tests/smoke/appLoad.spec.js",
+    "navigation": "playwright test tests/smoke/navigation.spec.js",
+    "resume": "playwright test tests/smoke/resume.spec.js",
+    "signin": "playwright test tests/smoke/signin.spec.js",
+    "spellcheck": "playwright test tests/smoke/spellcheck.spec.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.40.0",
+    "eslint": "^10.1.0",
+    "globals": "^17.4.0"
+  },
+  "dependencies": {
+    "dictionary-en": "^4.0.0",
+    "dotenv": "^16.6.1",
+    "nspell": "^2.1.5"
+  }
+}

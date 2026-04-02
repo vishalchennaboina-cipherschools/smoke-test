@@ -1,0 +1,218 @@
+// tests/smoke/spellcheck.spec.js
+const { test } = require('../setup/setup');
+const nspell = require('nspell');
+const { readFileSync, writeFileSync } = require('fs');
+const { resolve } = require('path');
+
+function loadDictionary() {
+  const aff = readFileSync(resolve('node_modules/dictionary-en/index.aff'));
+  const dic = readFileSync(resolve('node_modules/dictionary-en/index.dic'));
+  return { aff, dic };
+}
+
+async function extractWords(page) {
+  return await page.evaluate(() => {
+    document.querySelectorAll('script, style, noscript, svg, code, pre').forEach(el => el.remove());
+    return document.body.innerText;
+  });
+}
+
+async function collectLinks(page, baseURL) {
+  const links = await page.evaluate((base) => {
+    return Array.from(document.querySelectorAll('a[href]'))
+      .map(a => a.href)
+      .filter(href =>
+        href.startsWith(base) &&
+        !href.includes('#') &&
+        !href.match(/\.(pdf|jpg|png|zip|mp4|svg|ico|css|js)$/i)
+      );
+  }, baseURL);
+  return [...new Set(links)];
+}
+
+// ... rest of the test unchanged, just replace the top import
+
+test('@smoke Spell check entire site', async ({ page }) => {
+
+  test.setTimeout(120000);
+
+  const BASE_URLS = [ 'https://pro.cipherschools.com/',
+    'https://pro.cipherschools.com/courses/fullstack-development-using-mern-stack-hybrid-787d?type=course',
+    'https://pro.cipherschools.com/courses/cpp-with-oops-programming-language-b58e?type=course',
+    'https://pro.cipherschools.com/courses/c-and-data-structures-algorithms-hybrid-1360?type=course',
+    'https://pro.cipherschools.com/courses/a-guide-to-machine-learning-with-data-science-a92b?type=course',
+    'https://pro.cipherschools.com/courses/game-development-mastery-b569?type=course',
+    'https://pro.cipherschools.com/courses/mobile-application-development-using-flutter-c5c6?type=course',
+    'https://pro.cipherschools.com/courses/python-django-development-c5eb?type=course',
+    'https://pro.cipherschools.com/courses/python-programming-language-with-oops-f966?type=course',
+    'https://pro.cipherschools.com/courses/java-with-oops-programming-language-f995?type=course',
+    'https://pro.cipherschools.com/courses/cloud-computing-aws-f9a5?type=course',
+    'https://pro.cipherschools.com/courses/cyber-security-0cc7?type=course',
+    'https://pro.cipherschools.com/courses/product-company-preparation-3867?type=bundle',
+
+   ];
+  const MAX_PAGES = 50;
+
+  const dict = loadDictionary();
+  const spell = nspell(dict);
+
+const whitelist = new Set([
+    // Tech/Brand
+    'cipherschools', 'cipherschool', 'cipher', 'upskill', 'edtech',
+    'javascript', 'typescript', 'fullstack', 'blockchain', 'roadmap',
+    'bootcamp', 'leetcode', 'github', 'linkedin', 'youtube', 'navbar',
+    'signup', 'signin', 'coursework', 'mentorship', 'webinar', 'hackathon',
+    'frontend', 'backend', 'nodejs', 'reactjs', 'mongodb', 'devops',
+    'coursera', 'skillset', 'internship', 'skillsets', 'worksheet',
+    'mern', 'oops', 'algorithms', 'async', 'flexbox', 'datatypes',
+    'cybersecurity', 'elseif', 'flutterverse', 'ctrl', 'vite', 'django',
+    'faqs', 'faq', 'apis', 'api', 'uuid', 'urls', 'url', 'html',
+    'crud', 'repo', 'repos', 'docs', 'sdk', 'cli', 'cyber', 'engg',
+    'backend', 'devops', 'cybersecurity', 'june', 'monday', 'tuesday',
+    'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
+    'upskilling', 'lockdown', 'likeable',
+    'june', 'monday', 'friday',
+    'jtbd', 'firebase', 'ideation', 'wireframing', 'ux', 'ui',
+
+    // ✅ Added to reduce false positives
+    'india', 'preprocessing', 'chatbot',
+
+    // Indian names
+    'abhishek', 'amit', 'anant', 'anurag', 'anupam', 'ansh', 'ankit',
+    'anuj', 'ashish', 'asif', 'adhiraj', 'adiraj', 'akash', 'akshay',
+    'arijit', 'aviral', 'ayush', 'ayushi', 'balihar', 'bargoti',
+    'bhalla', 'bhardwaj', 'bhupesh', 'bisht', 'bishwarup', 'bora',
+    'chauhan', 'chaudhary', 'chettri', 'chopra', 'choudhry', 'deepinder',
+    'dubey', 'ekhlakh', 'gagrani', 'ghosh', 'goyal', 'guchhait', 'gupta',
+    'guttapalyam', 'hanra', 'hanumanthu', 'harshit', 'hrithik',
+    'jaiswal', 'jangid', 'jayshree', 'kadiyam', 'kamal', 'kashish',
+    'krishanpal', 'kumar', 'kumari', 'kunal', 'kutty', 'lakshay',
+    'languify', 'maniteja', 'mathur', 'mayank', 'medarametla', 'mehta',
+    'mishra', 'mohammad', 'mohit', 'mukesh', 'muhammed', 'nandhini',
+    'naresh', 'navneet', 'neeraj', 'nikhil', 'nischal', 'omkrit',
+    'pandey', 'parakh', 'piyush', 'pothal', 'pratyush', 'pratyay',
+    'pranav', 'prantosh', 'praveen', 'prerit', 'raghavan', 'rahul',
+    'rajan', 'rajput', 'rathore', 'rittike', 'sagar', 'sahil',
+    'santhosh', 'satyam', 'sanjeev', 'shantanu', 'sharma', 'shashi',
+    'shashank', 'shivam', 'shreyas', 'shukla', 'singh', 'sohil',
+    'srivastava', 'stuti', 'sudip', 'sumit', 'sushmen', 'tanay',
+    'tejas', 'tushar', 'vashisth', 'venkata', 'vivek', 'zubair',
+    'nani', 'pappu', 'sania', 'ahmad', 'akhtar', 'aggarwal', 'ahmed',
+    'amir', 'idreesi', 'michael',
+
+    // Companies
+    'infosys', 'airtel', 'swiggy', 'paypal', 'xlabs', 'starx',
+    'wylo', 'eloelo', 'goldman', 'sachs', 'capgemini', 'phonepe',
+    'nagarro', 'flipkart', 'powerschool', 'leadsquared', 'infineon',
+    'algosec', 'jpmorgan', 'tesla', 'zomato', 'microsoft', 'walmart',
+    'myntra', 'zscaler', 'samsung', 'thomson', 'reuters', 'exotel',
+    'insurancedekho', 'languify', 'practica', 'aquera', 'buddi',
+    'rafterone', 'fico', 'lowe', 'elon', 'sundar', 'pichai',
+    'zuckerberg',
+
+    // UI truncation
+    'knowled', 'curricul', 'cour', 'sess', 'havi', 'effecti', 'aspiri',
+    'aboutyour', 'situati', 'cohor', 'askin',
+
+    // British English
+    'personalised', 'customise', 'customised', 'organised', 'recognised',
+    'optimised', 'specialised', 'categorised', 'authorised', 'behaviour',
+    'colour', 'favourite', 'honour', 'labour', 'neighbour', 'centre',
+    'analyse', 'analysed', 'programme', 'programmes', 'practise', 'learnt',
+    'whatsapp', 'linux', 'macos', 'bootcamps',
+    'cipherpoints', 'codefri', 'garvit', 'joshi',
+    'aman', 'bhaiya', 'shaikh', 'krishna', 'lodha', 'shruti', 'saumy'
+  ]);
+
+  const ignoreTypos = new Set(['benifical', 'tailore', 'thanku']);
+
+  const visited = new Set();
+  const toVisit = ['https://pro.cipherschools.com/',
+    'https://pro.cipherschools.com/courses/fullstack-development-using-mern-stack-hybrid-787d?type=course',
+    'https://pro.cipherschools.com/courses/cpp-with-oops-programming-language-b58e?type=course',
+    'https://pro.cipherschools.com/courses/c-and-data-structures-algorithms-hybrid-1360?type=course',
+    'https://pro.cipherschools.com/courses/a-guide-to-machine-learning-with-data-science-a92b?type=course',
+    'https://pro.cipherschools.com/courses/game-development-mastery-b569?type=course',
+    'https://pro.cipherschools.com/courses/mobile-application-development-using-flutter-c5c6?type=course',
+    'https://pro.cipherschools.com/courses/python-django-development-c5eb?type=course',
+    'https://pro.cipherschools.com/courses/python-programming-language-with-oops-f966?type=course',
+    'https://pro.cipherschools.com/courses/java-with-oops-programming-language-f995?type=course',
+    'https://pro.cipherschools.com/courses/cloud-computing-aws-f9a5?type=course',
+    'https://pro.cipherschools.com/courses/cyber-security-0cc7?type=course',
+    'https://pro.cipherschools.com/courses/product-company-preparation-3867?type=bundle',
+   ];
+
+  const allMisspellings = {};
+
+  while (toVisit.length > 0 && visited.size < MAX_PAGES) {
+    const url = toVisit.shift();
+    if (visited.has(url)) continue;
+
+    visited.add(url);
+    console.log(`🔍 ${url}`);
+
+    try {
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 150000 });
+      await page.waitForTimeout(1500);
+
+      const rawText = await extractWords(page);
+
+      const words = rawText
+        .replace(/https?:\/\/\S+/g, ' ')
+        .replace(/[^a-zA-Z\s]/g, ' ')
+        .split(/\s+/)
+        .map(w => w.trim().toLowerCase())
+        .filter(w => w.length > 3);
+
+      const uniqueWords = [...new Set(words)];
+
+      const pageMisspellings = uniqueWords.filter(word =>
+        !whitelist.has(word) && !spell.correct(word)
+      );
+
+      for (const word of pageMisspellings) {
+        if (!allMisspellings[word]) allMisspellings[word] = [];
+        if (!allMisspellings[word].includes(url)) {
+          allMisspellings[word].push(url);
+        }
+      }
+
+      const newLinks = await collectLinks(page, BASE_URLS);
+      for (const link of newLinks) {
+        if (!visited.has(link) && !toVisit.includes(link)) {
+          toVisit.push(link);
+        }
+      }
+
+    } catch (err) {
+      console.log(`⚠️ ${err.message}`);
+    }
+  }
+
+  const totalMisspelled = Object.keys(allMisspellings);
+
+  const realTypos = totalMisspelled.filter(
+    word => !whitelist.has(word) && !ignoreTypos.has(word)
+  );
+
+ // ───────── ✅ JSON REPORT ─────────
+const report = realTypos.map(word => ({
+  word,
+  type: 'typo',
+  count: allMisspellings[word].length,
+  pages: allMisspellings[word],
+  suggestions: spell.suggest(word).slice(0, 3)
+}));
+
+// ✅ FIX: only write if data exists
+if (report.length > 0) {
+  writeFileSync(
+    'spell-report.json',
+    JSON.stringify(report, null, 2)
+  );
+
+  console.log('\n📁 Report saved → spell-report.json');
+} else {
+  console.log('\n⚠️ No real typos → report not generated');
+}
+});
